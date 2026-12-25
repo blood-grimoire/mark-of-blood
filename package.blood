@@ -1,0 +1,5 @@
+Package {
+    name: "mark-of-blood"
+    version: "0.1.0"
+    entry: "mark_of_blood.main"
+}

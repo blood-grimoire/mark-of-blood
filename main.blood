@@ -1,0 +1,106 @@
+namespace mark_of_blood
+
+// Mark of Blood — a provenance stamper written in Blood, of the blood-grimoire house.
+// Stdio-only by construction: main declares no Fs, Env or Net service, so the
+// compiler proves this tool cannot read files, read the environment, or phone
+// home. A caller (see mark.py) pipes a document in; the mark comes back on stdout.
+//
+// The mark is a plain FNV-1a 64 checksum over the canonical body (lines joined
+// with "\n", one trailing "\n"). It is a provenance mark, NOT a cryptographic
+// signature: it makes casual edits and wrong-handler claims visible, and that
+// is all it claims. Blood's own crypto is pre-alpha and unaudited, so it is
+// deliberately not used here.
+//
+// Protocol (stdin):
+//   stamp: <handler>\n<body...>   -> body + mark line, exit 0
+//   check\n<stamped document>     -> "MARKED handler=<h> digest_ok=<bool>" exit 0/1,
+//                                     or "UNMARKED" exit 2
+
+@overflow(wrap)
+pub fn fnv1a64(s: str) -> u64 {
+    let h: u64 = 14695981039346656037
+    let i: u64 = 0
+    while i < s.len() {
+        h = (h ^ s.byte(i).to_u64()) * 1099511628211
+        i = i + 1
+    }
+    h
+}
+
+pub fn mark_line(handler: str, body: str) -> str {
+    "<!-- mark-of-blood v1 handler=$handler fnv1a64=${fnv1a64(body)} -->"
+}
+
+priv fn canonical(lines: Vec<str>, from: u64, to: u64) -> str {
+    if to <= from { "" } else {
+        let body = std.text.join(lines.slice(from, to), "\n").clone()
+        body.push("\n")
+        body
+    }
+}
+
+priv fn field(line: str, key: str) -> str {
+    let at = line.find(key) ?? line.len()
+    if at >= line.len() { "" } else {
+        let rest = line[at + key.len()..line.len()]
+        let end = rest.find(" ") ?? rest.len()
+        rest[0..end].clone()
+    }
+}
+
+pub fn main() -> u8 fails { std.sys.IoError } {
+    provide { std.sys.Host } {
+        let input = std.sys.Stdio.read_all_bytes(std.u64.MAX)?.to_str() ?? ""
+        let lines = input.lines()
+        if lines.len() == 0 {
+            std.sys.Stdio.write_out("UNMARKED\n")?
+            2
+        } else if lines[0].starts_with("stamp:") {
+            let handler = lines[0][6..lines[0].len()].trim()
+            let body = canonical(lines, 1, lines.len())
+            let out = body.clone()
+            out.push(mark_line(handler, body))
+            out.push("\n")
+            std.sys.Stdio.write_out(out)?
+            0
+        } else if lines[0] == "check" {
+            if lines.len() < 2 {
+                std.sys.Stdio.write_out("UNMARKED\n")?
+                2
+            } else {
+                let last = lines[lines.len() - 1]
+                if last.starts_with("<!-- mark-of-blood v1 ") {
+                    let handler = field(last, "handler=")
+                    let claimed = std.num.parse_u64(field(last, "fnv1a64=")) ?? 0
+                    let body = canonical(lines, 1, lines.len() - 1)
+                    let ok = claimed == fnv1a64(body) && handler.len() > 0
+                    std.sys.Stdio.write_out("MARKED handler=$handler digest_ok=$ok\n")?
+                    if ok { 0 } else { 1 }
+                } else {
+                    std.sys.Stdio.write_out("UNMARKED\n")?
+                    2
+                }
+            }
+        } else {
+            std.sys.Stdio.write_out("UNMARKED\n")?
+            2
+        }
+    }
+}
+
+test "fnv1a64 known vectors" {
+    assert fnv1a64("") == 14695981039346656037
+    assert fnv1a64("a") == 12638187200555641996
+    assert fnv1a64("hello\n") == 12230792304413059251
+}
+
+test "mark line carries handler and digest" {
+    let m = mark_line("alfred", "hello\n")
+    assert m == "<!-- mark-of-blood v1 handler=alfred fnv1a64=12230792304413059251 -->"
+}
+
+test "field extracts values from a mark line" {
+    let m = mark_line("alfred", "hello\n")
+    assert field(m, "handler=") == "alfred"
+    assert field(m, "fnv1a64=") == "12230792304413059251"
+}
