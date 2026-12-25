@@ -1,1 +1,2 @@
 *.blood linguist-language=Blood
+mark.py linguist-vendored=true
