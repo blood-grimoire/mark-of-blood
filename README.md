@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/logo.png" alt="Mark of Blood" width="280"></p>
+
 # Mark of Blood — provenance stamper
 
 First spell of the blood-grimoire house, written in the Blood language (0.0.23).
