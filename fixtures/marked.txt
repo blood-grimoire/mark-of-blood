@@ -1,0 +1,3 @@
+The court keeps its receipts.
+Every spell declares its reach.
+<!-- mark-of-blood v1 handler=alfred fnv1a64=14528199198340344913 -->

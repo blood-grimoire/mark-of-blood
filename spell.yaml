@@ -1,0 +1,27 @@
+name: mark-of-blood
+version: 0.1.0
+status: cast
+purpose: Stamp a document with a provenance mark and check the mark later.
+capabilities:
+  - std.sys.Stdio
+prohibited:
+  - network
+  - filesystem
+  - environment
+  - signing
+  - transaction_submission
+deterministic: true
+inputs:
+  stdin: text, first line is the command (stamp or check), the rest is the document
+outputs:
+  stdout: the marked document, or a verdict line (MARKED, UNMARKED)
+  exit_code: 0 marked or valid, 1 digest mismatch, 2 unmarked
+limits:
+  input_bytes: 1048576
+  execution_ms: 1000
+verification:
+  unit_tests: { required: true, result: "pass, 3 of 3" }
+  negative_tests: { required: true, result: "pass, tampered input exits 1 and unmarked input exits 2" }
+  property_tests: { required: true, result: "pass, FNV-1a 64 known vectors in the unit tests" }
+  independent_implementation: { required: true, result: "pass, the Python host mark.py agrees on stamp and check" }
+  independent_review: { required: true, result: pending }

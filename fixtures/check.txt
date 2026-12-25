@@ -1,0 +1,1 @@
+MARKED handler=alfred digest_ok=true
